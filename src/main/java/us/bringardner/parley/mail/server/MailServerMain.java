@@ -10,7 +10,7 @@ import javax.management.ObjectName;
 
 import us.bringardner.parley.mail.store.MailStoreAdmin;
 import us.bringardner.parley.mail.store.MailStoreAdminMXBean;
-import us.bringardner.parley.net.server.IBaseServer;
+import us.bringardner.parley.net.server.AbstractNetServer;
 import us.bringardner.parley.net.server.ParleyConnection;
 import us.bringardner.parley.net.server.ServerMain;
 
@@ -59,7 +59,7 @@ public final class MailServerMain {
 					return;
 				}
 				try {
-					ObjectName n = new ObjectName(IBaseServer.JMX_DOMAIN + ":type=" + MailStoreAdminMXBean.TYPE + ",name="
+					ObjectName n = new ObjectName(AbstractNetServer.JMX_DOMAIN + ":type=" + MailStoreAdminMXBean.TYPE + ",name="
 							+ (beanName.matches("[A-Za-z0-9_.\\-]+") ? beanName : ObjectName.quote(beanName)));
 					mbeans.registerMBean(admin, n);
 					bean = n;
