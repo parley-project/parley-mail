@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
    address         =   mailbox / group
    mailbox         =   name-addr / addr-spec
    name-addr       =   [display-name] angle-addr
-   angle-addr      =   [CFWS] "<" addr-spec ">" [CFWS] /
+   angle-addr      =   [CFWS] "&lt;" addr-spec "&gt;" [CFWS] /
                        obs-angle-addr
    group           =   display-name ":" [group-list] ";" [CFWS]
    display-name    =   phrase
