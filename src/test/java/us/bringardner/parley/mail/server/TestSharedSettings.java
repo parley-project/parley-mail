@@ -35,6 +35,19 @@ public class TestSharedSettings {
 	static class Plain extends AbstractMailServer {
 		Plain(String prefix) {
 			super(0, "Plain", prefix, false);
+			// nobody connects: the factory is only there so the server can run (Server.run needs one)
+			setProcessorFactory(() -> {
+				throw new UnsupportedOperationException("no sessions in this test");
+			});
+		}
+
+		/** Wait for the server's thread to be accepting, so a test never races it */
+		void awaitRunning() throws InterruptedException {
+			long end = System.currentTimeMillis() + 10000;
+			while( !isRunning() && System.currentTimeMillis() < end ) {
+				Thread.sleep(10);
+			}
+			org.junit.jupiter.api.Assertions.assertTrue(isRunning(), "the server did not start");
 		}
 
 		@Override
@@ -147,6 +160,7 @@ public class TestSharedSettings {
 		Plain second = new Plain("parley.mail.b");
 		second.setMaildropRoot(root);
 		first.start();
+		first.awaitRunning();
 		try {
 			java.io.UncheckedIOException e = org.junit.jupiter.api.Assertions.assertThrows(java.io.UncheckedIOException.class, second::start,
 					"sharing off: one server at a time, in this JVM too");
@@ -158,6 +172,7 @@ public class TestSharedSettings {
 		assertNull(us.bringardner.parley.mail.store.MailboxRegistry.get().domainOf(root.getChild("tony")),
 				"the refused server let go of the store's lock domain too");
 		second.start(); // and the store is free
+		second.awaitRunning();
 		second.stop();
 	}
 
