@@ -2,6 +2,11 @@
 
 ## parley-mail 2.0.0 (unreleased)
 
+### Changed (2026-12-02: the DataStore is the mail suite's file system)
+
+- **The maildrop root is a path inside the DataStore** (`parley.mail.dataStore`, a path or a `filesource:` URL; or `parley.mail.<server>.dataStore`). `parley.mail.root` is a path inside it, or a `filesource:` URL; with no root the DataStore itself is the root. The root is opened when the server starts (or on first use), not in the constructor, and a root that can't be opened stops the start.
+- **`parley.mail.fileSource` and its `.url`, `.user` and `.password` settings are removed**, with `AbstractMailServer.initMaildropRoot()` and `MAIL_FILE_SOURCE_PROP`: put the connection in one `filesource:` URL as the DataStore. `setMaildropRoot()` still wins over every setting.
+
 ### Changed (2026-12-02: the idle time is parley-net's maxIdleTime)
 
 - **`AbstractMailServer.initAutologout`, `getAutologout`, `setAutologout` and `onAutologoutChanged` are removed, and the `autologout` setting

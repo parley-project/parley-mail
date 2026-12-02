@@ -3,7 +3,8 @@ package us.bringardner.parley.mail.server;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Properties;
@@ -16,14 +17,18 @@ import us.bringardner.parley.files.FileSource;
 import us.bringardner.parley.logging.testing.ErrorsExpected;
 
 /**
- * How a server finds a mail store that isn't on its own disk, the same for any file system:
+ * How a server finds a mail store, on any file system, the same way for every mail server:
  * <ol>
- * <li>parley.mail.fileSource names the file system, and each parley.mail.fileSource.KEY setting is
- * its connection setting KEY (a secret as a reference, such as @file:...)</li>
- * <li>or parley.mail.root is a filesource: URL that says it all</li>
+ * <li>parley.mail.dataStore (a path or a filesource: URL) is where the server's data is, and parley.mail.root is a path
+ * inside it;</li>
+ * <li>with no root, the data store itself is the root;</li>
+ * <li>a root that is a filesource: URL says it all, and the data store isn't used;</li>
+ * <li>with no data store, a root is a path on the default file system.</li>
  * </ol>
- * A root that can't be opened stops the start, saying why, without the URL's settings.
+ * A server's own root (parley.mail.a.root) wins over the suite's. A root that can't be opened stops the start, saying
+ * why, without the URL's settings. No socket is opened: only the server's preparation to start runs.
  */
+@ErrorsExpected
 public class TestMaildropRoot {
 
 	/** The system properties a test set with setSystem, cleared after it */
@@ -43,74 +48,121 @@ public class TestMaildropRoot {
 		SET_HERE.clear();
 	}
 
-
 	@AfterEach
 	public void close() {
 		RecordingFileSourceFactory.last = null;
 		clearSystem();
 	}
 
-	private TestSharedSettings.Plain server(String... settings) throws Exception {
+	/** A server with these settings, prepared to start (its store claim may fail: only the root matters here) */
+	private TestSharedSettings.Plain prepared(String... settings) throws Exception {
 		Properties c = new Properties();
 		for (int i = 0; i < settings.length; i += 2) {
 			c.setProperty(settings[i], settings[i + 1]);
 		}
 		setSystem(c);
 		TestSharedSettings.Plain p = new TestSharedSettings.Plain("parley.mail.a");
-		p.initMaildropRoot(AbstractMailServer.MAIL_FILE_SOURCE_PROP, null, AbstractMailServer.MAIL_ROOT_PROP, null, null, null);
+		try {
+			p.prepareToStart();
+		} finally {
+			p.stop();
+		}
 		return p;
 	}
 
 	@Test
-	public void theFileSystemGetsItsConnectionSettings() throws Exception {
-		TestSharedSettings.Plain p = server(
-				AbstractMailServer.MAIL_ROOT_PROP, "/mail",
-				AbstractMailServer.MAIL_FILE_SOURCE_PROP, "Recording",
-				AbstractMailServer.MAIL_FILE_SOURCE_PROP + ".host", " db1.example.test ",
-				AbstractMailServer.MAIL_FILE_SOURCE_PROP + ".password", "@file:/etc/parley/store.secret",
-				"parley.mail.fileSourceOther", "not a connection setting",
-				"parley.mail.smtp.port", "25");
+	public void theRootIsAPathInsideTheDataStore() throws Exception {
+		TestSharedSettings.Plain p = prepared(
+				"parley.mail.dataStore", "filesource:/?sourcetype=recording&host=db1.example.test",
+				AbstractMailServer.MAIL_ROOT_PROP, "/mail");
 		FileSource root = p.getMaildropRoot();
 		assertEquals(RecordingFileSourceFactory.ID, root.getFileSourceFactory().getTypeId());
 		assertEquals("/mail", root.getAbsolutePath());
-		Properties expected = new Properties();
-		expected.setProperty("host", "db1.example.test");
-		expected.setProperty("password", "@file:/etc/parley/store.secret"); // the reference: the file system reads it
-		assertEquals(expected, RecordingFileSourceFactory.last.settings);
-		assertTrue(root.getFileSourceFactory().isConnected());
+		assertTrue(RecordingFileSourceFactory.last.url.getQuery().contains("host=db1.example.test"));
 	}
 
 	@Test
-	public void withoutConnectionSettingsTheFileSystemHasItsOwn() throws Exception {
-		TestSharedSettings.Plain p = server(AbstractMailServer.MAIL_ROOT_PROP, "/mail", AbstractMailServer.MAIL_FILE_SOURCE_PROP, "recording");
-		assertEquals(RecordingFileSourceFactory.ID, p.getMaildropRoot().getFileSourceFactory().getTypeId());
-		assertNull(RecordingFileSourceFactory.last.settings, "nothing set");
+	public void withNoRootTheDataStoreIsTheRoot() throws Exception {
+		TestSharedSettings.Plain p = prepared("parley.mail.dataStore", "filesource:/store?sourcetype=recording");
+		assertSame(p.getDataStore(), p.getMaildropRoot());
+		assertEquals("/store", p.getMaildropRoot().getAbsolutePath());
 	}
 
 	@Test
 	public void aFilesourceUrlRootSaysItAll() throws Exception {
-		TestSharedSettings.Plain p = server(AbstractMailServer.MAIL_ROOT_PROP, "filesource:/mail?sourcetype=recording&host=db2.example.test",
-				// a URL decides: this is not used
-				AbstractMailServer.MAIL_FILE_SOURCE_PROP, "nosuch");
+		TestSharedSettings.Plain p = prepared(AbstractMailServer.MAIL_ROOT_PROP, "filesource:/mail?sourcetype=recording&host=db2.example.test");
 		FileSource root = p.getMaildropRoot();
 		assertEquals(RecordingFileSourceFactory.ID, root.getFileSourceFactory().getTypeId());
 		assertEquals("/mail", root.getAbsolutePath());
 		assertTrue(RecordingFileSourceFactory.last.url.getQuery().contains("host=db2.example.test"));
 	}
 
-	@ErrorsExpected
 	@Test
-	public void anUnknownFileSystemStopsTheStartSayingWhy() throws Exception {
-		TestSharedSettings.Plain p = server(AbstractMailServer.MAIL_ROOT_PROP, "/mail", AbstractMailServer.MAIL_FILE_SOURCE_PROP, "nosuch");
-		java.io.UncheckedIOException e = assertThrows(java.io.UncheckedIOException.class, p::start);
-		assertTrue(e.getMessage().contains("There is no file system nosuch (" + AbstractMailServer.MAIL_FILE_SOURCE_PROP + ")"), e.getMessage());
+	public void withNoDataStoreTheRootIsOnTheDefaultFileSystem() throws Exception {
+		java.io.File dir = java.nio.file.Files.createTempDirectory("maildrop").toFile();
+		try {
+			TestSharedSettings.Plain p = prepared(AbstractMailServer.MAIL_ROOT_PROP, dir.getPath());
+			assertNull(p.getDataStore());
+			assertEquals(dir.getCanonicalPath(), p.getMaildropRoot().getCanonicalFile().getAbsolutePath());
+		} finally {
+			try (java.util.stream.Stream<java.nio.file.Path> all = java.nio.file.Files.list(dir.toPath())) {
+				for (java.nio.file.Path leftover : (Iterable<java.nio.file.Path>) all::iterator) {
+					java.nio.file.Files.deleteIfExists(leftover);
+				}
+			}
+			java.nio.file.Files.deleteIfExists(dir.toPath());
+		}
+	}
+
+	@Test
+	public void aServersOwnRootWinsOverTheSuites() throws Exception {
+		TestSharedSettings.Plain p = prepared(
+				"parley.mail.dataStore", "filesource:/?sourcetype=recording",
+				AbstractMailServer.MAIL_ROOT_PROP, "/suite",
+				"parley.mail.a.root", "/own");
+		assertEquals("/own", p.getMaildropRoot().getAbsolutePath());
+	}
+
+	@Test
+	public void aRootGivenByCodeIsNotReplaced() throws Exception {
+		setSystem(propsOf("parley.mail.dataStore", "filesource:/store?sourcetype=recording", AbstractMailServer.MAIL_ROOT_PROP, "/suite"));
+		TestSharedSettings.Plain p = new TestSharedSettings.Plain("parley.mail.a");
+		FileSource mine = us.bringardner.parley.files.memory.MemoryFileSourceFactory.class.getDeclaredConstructor().newInstance().createFileSource("/mine");
+		p.setMaildropRoot(mine);
+		try {
+			p.prepareToStart();
+		} finally {
+			p.stop();
+		}
+		assertSame(mine, p.getMaildropRoot());
+	}
+
+	@Test
+	public void noRootAndNoDataStoreStopsTheStartSayingSo() throws Exception {
+		TestSharedSettings.Plain p = new TestSharedSettings.Plain("parley.mail.a");
+		Throwable problem = p.prepareToStart();
+		assertNotNull(problem);
+		assertTrue(problem.getMessage().contains("The maildrop root is not configured"), problem.getMessage());
+		assertTrue(problem.getMessage().contains(AbstractMailServer.MAIL_PREFIX + "." + AbstractMailServer.PROPERTY_DATA_STORE), problem.getMessage());
 	}
 
 	@Test
 	public void aUrlThatCantBeOpenedIsReportedWithoutItsSettings() throws Exception {
-		TestSharedSettings.Plain p = server(AbstractMailServer.MAIL_ROOT_PROP, "filesource:/mail?sourcetype=nosuch&password=hunter2");
-		java.io.IOException e = assertThrows(java.io.IOException.class, p::getMaildropRoot);
-		assertTrue(e.getMessage().startsWith("Can't open the maildrop root filesource:/mail?..."), e.getMessage());
+		setSystem(propsOf(AbstractMailServer.MAIL_ROOT_PROP, "filesource:/mail?sourcetype=nosuch&password=hunter2"));
+		TestSharedSettings.Plain p = new TestSharedSettings.Plain("parley.mail.a");
+		Throwable problem = p.prepareToStart();
+		assertNotNull(problem);
+		assertTrue(problem.getMessage().startsWith("Can't open the maildrop root filesource:/mail?..."), problem.getMessage());
+		assertFalse(problem.getMessage().contains("hunter2"), problem.getMessage());
+		java.io.IOException e = org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class, p::getMaildropRoot);
 		assertFalse(e.getMessage().contains("hunter2"), e.getMessage());
+	}
+
+	private static Properties propsOf(String... settings) {
+		Properties c = new Properties();
+		for (int i = 0; i < settings.length; i += 2) {
+			c.setProperty(settings[i], settings[i + 1]);
+		}
+		return c;
 	}
 }

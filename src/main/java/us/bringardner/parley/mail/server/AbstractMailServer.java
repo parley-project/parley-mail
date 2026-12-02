@@ -16,10 +16,15 @@ import us.bringardner.parley.net.server.Server;
  */
 public abstract class AbstractMailServer extends Server {
 
-	/** The maildrop root every mail server shares (POP3, IMAP and SMTP deliver to and read the same maildrops). */
-	public static final String MAIL_ROOT_PROP = "parley.mail.root";
-	/** The FileSource factory for {@link #MAIL_ROOT_PROP} (the default factory if not set). */
-	public static final String MAIL_FILE_SOURCE_PROP = "parley.mail.fileSource";
+	/** The prefix of the settings every mail server shares (a server's own prefix, {@code parley.mail.pop3}, is tried first) */
+	public static final String MAIL_PREFIX = "parley.mail";
+	/** The name of the setting for the maildrop root: a path inside the DataStore (see {@link #getDataStore()}), or a {@code filesource:} URL */
+	public static final String PROPERTY_ROOT = "root";
+	/**
+	 * The maildrop root every mail server shares (POP3, IMAP and SMTP deliver to and read the same maildrops).
+	 * A server's own {@code <prefix>.root} wins over it.
+	 */
+	public static final String MAIL_ROOT_PROP = MAIL_PREFIX + "." + PROPERTY_ROOT;
 	/** Why the maildrop root couldn't be opened (start() refuses with it), or null */
 	private volatile String rootError;
 	/** How the maildrop root is shown (no secrets), or null */
@@ -43,6 +48,8 @@ public abstract class AbstractMailServer extends Server {
 	public static final String MAIL_TLS_KEY_STORE_TYPE_PROP = "parley.mail.tls.keyStoreType";
 
 	private FileSource maildropRoot;
+	/** True when the application gave the root ({@link #setMaildropRoot}): the settings don't replace it */
+	private volatile boolean rootGiven;
 	/** The users file this server's registry was read from ({@link #MAIL_USERS_PROP}), or null */
 	private volatile FileSource usersFile;
 	/** what {@link #useSharedSettings()} set */
@@ -141,9 +148,6 @@ public abstract class AbstractMailServer extends Server {
 	@Override
 	protected void checkSettings(java.util.List<String> problems) {
 		super.checkSettings(problems);
-		if (maildropRoot == null) {
-			problems.add(rootError != null ? rootError : "The maildrop root is not configured (" + getRootProperty() + ")");
-		}
 		if (isSecure()) {
 			String own = getKeyStoreFileName();
 			if (own == null || own.trim().isEmpty()) {
@@ -218,69 +222,63 @@ public abstract class AbstractMailServer extends Server {
 	}
 
 	/**
-	 * Find the maildrop root from this server's settings. It has no default: without one the
-	 * server doesn't start.
-	 *
-	 * @param fileSourceProp the property naming the file source factory (null if not set)
-	 * @param legacyFileSourceProp another property to try for it, or null
-	 * @param rootProp the property holding the root path
-	 * @param legacyRootProp another property to try for it, or null
-	 * @param defaultRoot the root if neither property is set
-	 * @param defaultRootWindows the root on Windows if neither property is set
+	 * The suite's shared settings are found under {@value #MAIL_PREFIX} when a server's own prefix has none:
+	 * the DataStore, the maildrop root and how the store is shared are one for the suite, and each server may say
+	 * otherwise under its own prefix.
 	 */
-	protected void initMaildropRoot(String fileSourceProp, String legacyFileSourceProp, String rootProp,
-			String legacyRootProp, String defaultRoot, String defaultRootWindows) {
-		rootError = null;
-		String tmp = property(rootProp, legacyRootProp);
-		if (tmp == null || tmp.trim().isEmpty()) {
-			return; // required: start() says so
+	@Override
+	public String getInheritedProperty(String name, String defaultValue) {
+		String ret = super.getInheritedProperty(name, null);
+		if (ret == null) {
+			ret = getProperty(MAIL_PREFIX + "." + name);
 		}
-		String root = tmp.trim();
-		String source = property(fileSourceProp, legacyFileSourceProp);
-		try {
-			java.util.Properties connection = MaildropRoot.isUrl(root) ? null : connectionSettings(fileSourceProp + ".");
-			maildropRoot = MaildropRoot.open(root, source, connection, fileSourceProp);
-			rootDescription = MaildropRoot.describe(root, source);
-			factory = maildropRoot.getFileSourceFactory();
-		} catch (IOException e) {
-			maildropRoot = null;
-			rootError = "Can't open the maildrop root " + MaildropRoot.describe(root, source) + ": "
-					+ (e.getMessage() == null ? e.toString() : e.getMessage());
-			if (preparing) {
-				logError(rootError, e);
-			} // (made before the settings files are read, the root is opened again when the server starts: the error is real only then)
-		}
+		return ret == null ? defaultValue : ret;
 	}
-
-	/** The scheme of a root given as a URL ({@code filesource:/mail?sourcetype=jdbc&url=...}) */
-	public static final String FILESOURCE_URL_SCHEME = MaildropRoot.URL_SCHEME;
 
 	/**
-	 * The file system's connection settings: every setting named PREFIX + KEY in this server's
-	 * configuration ({@code parley.mail.fileSource.url} gives the connection key {@code url}). A
-	 * secret is a reference ({@code @file:...}, {@code @keychain:...}), never the secret itself.
+	 * Makes the maildrop root, from the settings, once the DataStore is made (so not before the server starts).
+	 * The root is a path inside the DataStore ({@code /mail} is its folder {@code mail}) or a {@code filesource:} URL;
+	 * with a DataStore and no root, the DataStore itself is the root; with neither the server has no root and
+	 * doesn't start. A root the application gave ({@link #setMaildropRoot}) is never replaced.
+	 *
+	 * @return null, or why the root can't be made
 	 */
-	protected java.util.Properties connectionSettings(String prefix) {
-		java.util.Properties all = new java.util.Properties();
-		all.putAll(readSettings);
-		all.putAll(System.getProperties()); // (a -D setting wins over a file)
-		return MaildropRoot.connectionSettings(all, prefix);
-	}
-
-	/** Every setting of the files this server read (the shared one and its own), for the file system's connection settings */
-	private final java.util.Properties readSettings = new java.util.Properties();
-	/** True once the server has started to prepare: its settings files are read, so a root that can't be opened is an error */
-	private volatile boolean preparing;
-
-	@Override
-	protected void settingsFileRead(us.bringardner.parley.core.SettingsFile found) {
-		super.settingsFileRead(found);
-		readSettings.putAll(found.getProperties());
-	}
-
-	private String property(String name, String legacy) {
-		String ret = name == null ? null : getProperty(name);
-		return ret == null && legacy != null ? getProperty(legacy) : ret;
+	private Throwable openMaildropRoot() {
+		if (rootGiven) {
+			return null;
+		}
+		rootError = null;
+		maildropRoot = null;
+		String text = getInheritedProperty(PROPERTY_ROOT);
+		try {
+			FileSource root;
+			if (text == null || text.trim().isEmpty()) {
+				root = getDataStore();
+				if (root == null) {
+					rootError = "The maildrop root is not configured (set " + getRootProperty() + " or " + MAIL_PREFIX + "." + PROPERTY_DATA_STORE + ")";
+					return new IOException(rootError);
+				}
+			} else {
+				root = resolveInDataStore(text);
+			}
+			if (!root.exists()) {
+				root.mkdirs();
+			}
+			if (!root.isDirectory()) {
+				throw new IOException("It is not a directory");
+			}
+			maildropRoot = root;
+			factory = root.getFileSourceFactory();
+			String where = FileSourceFactory.safe(root.getAbsolutePath());
+			rootDescription = factory == FileSourceFactory.getDefaultFactory() ? where : where + " on " + factory.getTypeId();
+			return null;
+		} catch (IOException | RuntimeException e) {
+			maildropRoot = null;
+			String shown = text == null ? "from the data store" : FileSourceFactory.safe(text.trim());
+			rootError = "Can't open the maildrop root " + shown + ": " + (e.getMessage() == null ? e.toString() : FileSourceFactory.safe(e.getMessage()));
+			logError(rootError, e);
+			return new IOException(rootError, e);
+		}
 	}
 
 	/**
@@ -319,10 +317,22 @@ public abstract class AbstractMailServer extends Server {
 		return ret;
 	}
 
+	/** The suite's data store setting ({@code dataStore} under the server's own prefix, or under {@value #MAIL_PREFIX}) */
+	@Override
+	public java.util.List<us.bringardner.parley.core.setting.SettingDescriptor> getSettingDescriptors() {
+		java.util.List<us.bringardner.parley.core.setting.SettingDescriptor> ret = super.getSettingDescriptors();
+		ret.add(dataStoreDescriptor());
+		return ret;
+	}
+
 	/** The property that sets the maildrop root, for the error message when it is missing. */
 	protected abstract String getRootProperty();
 
 	public FileSource getMaildropRoot() throws IOException {
+		if (maildropRoot == null && !rootGiven) {
+			// not opened yet (a server that hasn't started, or one asked for its queue first)
+			openMaildropRoot();
+		}
 		if (maildropRoot == null) {
 			throw new IOException(rootError != null ? rootError : "The maildrop root is not configured (see " + getRootProperty() + ")");
 		}
@@ -341,6 +351,7 @@ public abstract class AbstractMailServer extends Server {
 			throw new IOException("The maildrop root is not a directory: " + root);
 		}
 		this.maildropRoot = root;
+		this.rootGiven = true;
 		this.factory = root.getFileSourceFactory();
 	}
 
@@ -391,9 +402,11 @@ public abstract class AbstractMailServer extends Server {
 	 */
 	@Override
 	protected Throwable prepareToStart() {
-		preparing = true;
-		readSettings.clear(); // (read again with the files)
 		Throwable ret = super.prepareToStart();
+		if (ret != null) {
+			return ret;
+		}
+		ret = openMaildropRoot();
 		if (ret != null) {
 			return ret;
 		}
