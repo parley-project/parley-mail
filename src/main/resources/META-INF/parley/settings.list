@@ -12,5 +12,4 @@ parley.mail.tls.keyStoreType
 
 # every mail server's, under its prefix (parley.mail.pop3, parley.mail.smtp, ...)
 parley.mail.*.serverId
-parley.mail.*.autologout
 

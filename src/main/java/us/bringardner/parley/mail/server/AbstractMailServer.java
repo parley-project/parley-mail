@@ -12,8 +12,7 @@ import us.bringardner.parley.net.server.FileUserRegistry;
 import us.bringardner.parley.net.server.Server;
 
 /**
- * Base for the mail servers (POP3, SMTP, IMAP): the maildrop root directory, the idle time
- * after which a session is logged out, and the common start-up.
+ * Base for the mail servers (POP3, SMTP, IMAP): the maildrop root directory and the common start-up.
  */
 public abstract class AbstractMailServer extends Server {
 
@@ -54,7 +53,6 @@ public abstract class AbstractMailServer extends Server {
 	private volatile boolean registryGiven;
 	private boolean sharedKeyStore;
 	private FileSourceFactory factory = FileSourceFactory.getDefaultFactory();
-	private volatile int autologout;
 	/** This server's lock domain and claim on the maildrop root, while it runs. */
 	private us.bringardner.parley.net.lock.LockDomain lockDomain;
 	private us.bringardner.parley.net.lock.StoreClaim storeClaim;
@@ -348,36 +346,6 @@ public abstract class AbstractMailServer extends Server {
 
 	public FileSourceFactory getFileSourceFactory() {
 		return factory;
-	}
-
-	// ------------------------------------------------------------------ autologout
-
-	/**
-	 * Start with this idle time, from this server's settings: a duration ({@code 10m}, {@code 30m}; a bare
-	 * number is ms). Doesn't call {@link #onAutologoutChanged(int)}.
-	 *
-	 * @param defaultValue the default, in ms
-	 */
-	protected void initAutologout(String property, int defaultValue) {
-		long v = getDuration(property, defaultValue);
-		autologout = v <= 0 ? defaultValue : us.bringardner.parley.core.util.Durations.toIntMillis(v);
-	}
-
-	public int getAutologout() {
-		return autologout;
-	}
-
-	/** Close sessions idle for this long (ms). */
-	public void setAutologout(int autologout) {
-		if (autologout <= 0) {
-			throw new IllegalArgumentException("autologout must be positive");
-		}
-		this.autologout = autologout;
-		onAutologoutChanged(autologout);
-	}
-
-	/** Called after the idle time was set; the default does nothing. */
-	protected void onAutologoutChanged(int autologout) {
 	}
 
 	// ------------------------------------------------------------------ the store claim

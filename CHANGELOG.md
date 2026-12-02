@@ -2,6 +2,12 @@
 
 ## parley-mail 2.0.0 (unreleased)
 
+### Changed (2026-12-02: the idle time is parley-net's maxIdleTime)
+
+- **`AbstractMailServer.initAutologout`, `getAutologout`, `setAutologout` and `onAutologoutChanged` are removed, and the `autologout` setting
+  with them**: `maxIdleTime` (parley-net, described for every server) is the one idle time, and each protocol gives its own default
+  (`getDefaultMaxIdleTime()`). Before, a server's `autologout` default replaced a `maxIdleTime` that was set.
+
 ### Changed (2026-11-10: logging through System.Logger, To-Do 19.5)
 
 - **Logging through `System.Logger`** (parley-core): levels are set per object with `setLogLevel`.
