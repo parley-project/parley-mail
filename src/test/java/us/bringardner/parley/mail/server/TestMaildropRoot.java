@@ -105,12 +105,11 @@ public class TestMaildropRoot {
 			assertNull(p.getDataStore());
 			assertEquals(dir.getCanonicalPath(), p.getMaildropRoot().getCanonicalFile().getAbsolutePath());
 		} finally {
-			try (java.util.stream.Stream<java.nio.file.Path> all = java.nio.file.Files.list(dir.toPath())) {
-				for (java.nio.file.Path leftover : (Iterable<java.nio.file.Path>) all::iterator) {
+			try (java.util.stream.Stream<java.nio.file.Path> all = java.nio.file.Files.walk(dir.toPath())) {
+				for (java.nio.file.Path leftover : (Iterable<java.nio.file.Path>) all.sorted(java.util.Comparator.reverseOrder())::iterator) {
 					java.nio.file.Files.deleteIfExists(leftover);
 				}
 			}
-			java.nio.file.Files.deleteIfExists(dir.toPath());
 		}
 	}
 

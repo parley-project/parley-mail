@@ -136,7 +136,7 @@ public class TestSharedSettings {
 
 		IOException off = AbstractMailServer.withSharingHint(new StoreClaimException("The store /mail is in use by another server"), Sharing.OFF);
 		assertTrue(off.getMessage().startsWith("The store /mail is in use by another server"), off.getMessage());
-		assertTrue(off.getMessage().contains(".parley-store.properties") && off.getMessage().contains("sharing=host"), off.getMessage());
+		assertTrue(off.getMessage().contains("sharedStore") && off.getMessage().contains("host"), off.getMessage());
 
 		IOException on = AbstractMailServer.withSharingHint(new StoreClaimException("The store /mail is claimed by a server that doesn't share it"), Sharing.HOST);
 		assertTrue(on.getMessage().contains("doesn't share it"), on.getMessage());
@@ -154,11 +154,12 @@ public class TestSharedSettings {
 	public void aRefusedStartLeavesNothingBehind() throws Exception {
 		us.bringardner.parley.files.FileSource root = us.bringardner.parley.files.FileSourceFactory.getDefaultFactory()
 				.createFileSource(new File(dir, "store").getPath());
-		us.bringardner.parley.mail.store.MailLocks.writeStoreSettings(root, Sharing.OFF);
 		Plain first = new Plain("parley.mail.a");
 		first.setMaildropRoot(root);
+		first.setStoreSharing(Sharing.OFF); // the application tells it
 		Plain second = new Plain("parley.mail.b");
 		second.setMaildropRoot(root);
+		second.setStoreSharing(Sharing.OFF);
 		first.start();
 		first.awaitRunning();
 		try {

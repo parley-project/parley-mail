@@ -4,6 +4,7 @@
 
 ### Changed (2026-12-02: the DataStore is the mail suite's file system)
 
+- **The application tells the mail servers how the store is shared** (`setStoreSharing()` or `parley.mail.sharedStore`, with `serverId`; per server or suite-wide); not told, the sharing is `host`. The store's `.parley-store.properties` no longer gives the sharing: `MailLocks.acquire(root, sharing)` takes it from the server, and the file's other settings (`lockDomain`, `lockProvider`, `allowUnsafe`) are read only if it is there. `MailLocks.acquire(root)`, `sharing(root)` and `writeStoreSettings()` stay for the admin, which keeps its own use of the file to tell the servers.
 - **The maildrop root is a path inside the DataStore** (`parley.mail.dataStore`, a path or a `filesource:` URL; or `parley.mail.<server>.dataStore`). `parley.mail.root` is a path inside it, or a `filesource:` URL; with no root the DataStore itself is the root. The root is opened when the server starts (or on first use), not in the constructor, and a root that can't be opened stops the start.
 - **`parley.mail.fileSource` and its `.url`, `.user` and `.password` settings are removed**, with `AbstractMailServer.initMaildropRoot()` and `MAIL_FILE_SOURCE_PROP`: put the connection in one `filesource:` URL as the DataStore. `setMaildropRoot()` still wins over every setting.
 

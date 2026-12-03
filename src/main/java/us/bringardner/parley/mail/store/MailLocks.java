@@ -120,11 +120,28 @@ public final class MailLocks {
 	 * @throws IOException if its locks can't be set up (see {@link Locks#domain})
 	 */
 	public static synchronized LockDomain acquire(FileSource root) throws IOException {
+		return acquire(root, null, true);
+	}
+
+	/**
+	 * The lock domain of a maildrop root with the sharing the application told the server (the store's own file
+	 * is not asked for sharing; if it is there, its other settings still apply).
+	 * @param root    the maildrop root
+	 * @param sharing how the store is shared, as told to the server
+	 * @return its domain
+	 * @throws IOException if its locks can't be set up
+	 */
+	public static synchronized LockDomain acquire(FileSource root, Sharing sharing) throws IOException {
+		return acquire(root, sharing, false);
+	}
+
+	private static LockDomain acquire(FileSource root, Sharing told, boolean fromFile) throws IOException {
 		String key = MailboxRegistry.keyOf(root);
 		LockDomain d = DOMAINS.get(key);
 		if( d == null ) {
-			Properties settings = storeSettings(root);
-			Sharing sharing = sharing(settings, root);
+			FileSource sf = root.getChild(STORE_SETTINGS_FILE);
+			Properties settings = fromFile || (sf != null && sf.isFile()) ? storeSettings(root) : new Properties();
+			Sharing sharing = fromFile ? sharing(settings, root) : told;
 			String name = settings.getProperty(LOCK_DOMAIN, "mail").trim();
 			if( locks().domain(name) != null ) {
 				if( locks().options().coordinationStore() != null ) {
