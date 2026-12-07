@@ -9,7 +9,7 @@ import us.bringardner.parley.iam.credential.ProofCredential;
 import us.bringardner.parley.net.sasl.SaslPrep;
 import us.bringardner.parley.net.sasl.ScramMechanism;
 import us.bringardner.parley.net.server.AbstractCommandProcessor;
-import us.bringardner.parley.net.server.Server;
+import us.bringardner.parley.net.server.BlockingServer;
 
 /**
  * Base for the mail protocol sessions (POP3, SMTP, IMAP): logging in with a SASLprep'd user name and
@@ -83,7 +83,7 @@ public abstract class AbstractMailProcessor extends AbstractCommandProcessor {
 
 	/** True if logins must wait for TLS on this connection. */
 	public boolean isLoginBlockedUntilTls() {
-		return ((Server) getServer()).isRequireTls() && !isTls();
+		return ((BlockingServer) getServer()).isRequireTls() && !isTls();
 	}
 
 	/**

@@ -9,12 +9,12 @@ import us.bringardner.parley.iam.ParleyPrincipal;
 import us.bringardner.parley.iam.UserRegistry;
 import us.bringardner.parley.iam.UserRegistryUnavailableException;
 import us.bringardner.parley.net.server.FileUserRegistry;
-import us.bringardner.parley.net.server.Server;
+import us.bringardner.parley.net.server.BlockingServer;
 
 /**
  * Base for the mail servers (POP3, SMTP, IMAP): the maildrop root directory and the common start-up.
  */
-public abstract class AbstractMailServer extends Server {
+public abstract class AbstractMailServer extends BlockingServer {
 
 	/** The prefix of the settings every mail server shares (a server's own prefix, {@code parley.mail.pop3}, is tried first) */
 	public static final String MAIL_PREFIX = "parley.mail";
