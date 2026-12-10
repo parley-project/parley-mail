@@ -1,8 +1,8 @@
 package us.bringardner.parley.mail.server;
 
 import us.bringardner.parley.iam.AuthenticationResult;
+import us.bringardner.parley.iam.ScramCredentials;
 import us.bringardner.parley.net.sasl.SaslPrep;
-import us.bringardner.parley.net.sasl.ScramCredentials;
 import us.bringardner.parley.net.sasl.ServerSaslAuthenticator;
 
 /**
