@@ -6,7 +6,6 @@ prefix parley.mail
 # the suite's shared settings (AbstractMailServer)
 parley.mail.root
 parley.mail.dataStore
-parley.mail.users
 parley.mail.tls.keyStore
 parley.mail.tls.keyStorePassword
 parley.mail.tls.keyStoreType

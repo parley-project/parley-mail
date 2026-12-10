@@ -8,7 +8,6 @@ import us.bringardner.parley.files.FileSourceFactory;
 import us.bringardner.parley.iam.ParleyPrincipal;
 import us.bringardner.parley.iam.UserRegistry;
 import us.bringardner.parley.iam.UserRegistryUnavailableException;
-import us.bringardner.parley.net.server.FileUserRegistry;
 import us.bringardner.parley.net.server.BlockingServer;
 
 /**
@@ -31,15 +30,6 @@ public abstract class AbstractMailServer extends BlockingServer {
 	private volatile String rootDescription;
 	/** The administration of this server's store while it runs ({@link #getStoreAdmin()}), or null */
 	private volatile us.bringardner.parley.mail.store.MailStoreAdmin storeAdmin;
-	/**
-	 * The user file (parley-net's {@link FileUserRegistry} format) every mail server uses when it
-	 * has no user registry of its own (no {@code <prefix>.authenticationProvider}), read again when
-	 * the file changes. The value is a path on the default file system or a {@code filesource:} URL
-	 * ({@link FileSource#of(String)}). Each server reads it into a registry of its own; an application running
-	 * several servers can give them one registry instead ({@link #getUsersFile()},
-	 * {@link #setUserRegistry}).
-	 */
-	public static final String MAIL_USERS_PROP = "parley.mail.users";
 	/** The TLS key store of every mail server that has none of its own ({@code <prefix>.keyStoreName}) */
 	public static final String MAIL_TLS_KEY_STORE_PROP = "parley.mail.tls.keyStore";
 	/** The password of {@link #MAIL_TLS_KEY_STORE_PROP} */
@@ -50,14 +40,8 @@ public abstract class AbstractMailServer extends BlockingServer {
 	private FileSource maildropRoot;
 	/** True when the application gave the root ({@link #setMaildropRoot}): the settings don't replace it */
 	private volatile boolean rootGiven;
-	/** The users file this server's registry was read from ({@link #MAIL_USERS_PROP}), or null */
-	private volatile FileSource usersFile;
 	/** what {@link #useSharedSettings()} set */
 	private boolean sharedSettingsUsed;
-	/** The registry this server made from {@link #MAIL_USERS_PROP}, or null: its own, closed when replaced */
-	private UserRegistry sharedUsers;
-	/** True when the application gave this server its registry (not one it made from a setting): the settings don't replace it */
-	private volatile boolean registryGiven;
 	private boolean sharedKeyStore;
 	private FileSourceFactory factory = FileSourceFactory.getDefaultFactory();
 	/** This server's lock domain and claim on the maildrop root, while it runs. */
@@ -77,26 +61,13 @@ public abstract class AbstractMailServer extends BlockingServer {
 	}
 
 	/**
-	 * The suite's shared settings, for what this server doesn't set itself: the users
-	 * ({@link #MAIL_USERS_PROP}) and the TLS key store ({@link #MAIL_TLS_KEY_STORE_PROP}).
+	 * The suite's shared settings, for what this server doesn't set itself: the TLS key store
+	 * ({@link #MAIL_TLS_KEY_STORE_PROP}). (The users are not here: a server makes its user registry from
+	 * {@code <prefix>.authenticationProvider} or {@value UserRegistry#PROPERTY_REGISTRY}, see parley-net's
+	 * {@code AbstractNetServer}.)
 	 */
 	private void useSharedSettings() {
-		sharedUsers = null;
 		sharedKeyStore = false;
-		usersFile = null;
-		String users = getProperty(MAIL_USERS_PROP);
-		if (!registryGiven && users != null && !users.trim().isEmpty() && getProperty(propertyName(AUTHENTICATION_PROVIDER_PROPERTY)) == null) {
-			try {
-				// a path on the default file system, or a filesource: URL
-				FileSource file = FileSource.of(users.trim()).getCanonicalFile();
-				UserRegistry registry = users(file);
-				sharedUsers = registry; // (before it is set: it isn't one the application gave)
-				setUserRegistry(registry);
-				usersFile = file;
-			} catch (IOException e) {
-				throw new java.io.UncheckedIOException("Can't read the users file " + us.bringardner.parley.files.FileSourceFactory.safe(users.trim()) + " (" + MAIL_USERS_PROP + ")", e);
-			}
-		}
 		String keyStore = getProperty(MAIL_TLS_KEY_STORE_PROP);
 		if (keyStore != null && !keyStore.trim().isEmpty() && getProperty(propertyName(PROPERTY_KEY_STORE_NAME)) == null) {
 			setKeyStoreFileName(keyStore.trim());
@@ -120,17 +91,7 @@ public abstract class AbstractMailServer extends BlockingServer {
 		chooseSharedSettingsAgain();
 	}
 
-	/**
-	 * Use this registry. One an application gives a server is final: the settings (the users file, read when the
-	 * server starts or its prefix changes) never replace it, and the server never closes it.
-	 */
-	@Override
-	public void setUserRegistry(UserRegistry registry) {
-		super.setUserRegistry(registry);
-		registryGiven = registry != null && registry != sharedUsers;
-	}
-
-	/** The suite's shared settings (the mail root, the users, the TLS key store ...), read before the server's own file */
+	/** The suite's shared settings (the mail root, the TLS key store ...), read before the server's own file */
 	@Override
 	protected String getSharedSettingsFileName() {
 		return "parley-mail.properties";
@@ -159,13 +120,6 @@ public abstract class AbstractMailServer extends BlockingServer {
 
 	private void chooseSharedSettingsAgain() {
 		if (sharedSettingsUsed) {
-			UserRegistry made = sharedUsers;
-			if (made != null) {
-				if (getUserRegistry() == made) {
-					setUserRegistry(null);
-				}
-				closeQuietly(made);
-			}
 			if (sharedKeyStore) {
 				setKeyStoreFileName(null);
 				setKeyStorePassword(null);
@@ -173,30 +127,6 @@ public abstract class AbstractMailServer extends BlockingServer {
 			}
 			useSharedSettings();
 		}
-	}
-
-	private static FileUserRegistry users(FileSource file) throws IOException {
-		FileUserRegistry registry = new FileUserRegistry();
-		registry.initialize(file);
-		return registry;
-	}
-
-	private void closeQuietly(UserRegistry registry) {
-		try {
-			registry.close();
-		} catch (IOException | RuntimeException e) {
-			logError("Can't close the user registry of " + getName(), e);
-		}
-	}
-
-	/**
-	 * @return the users file ({@link #MAIL_USERS_PROP}, canonical) this server read its registry from,
-	 * or null when it has a user registry of its own. An application running several servers on one
-	 * file can give them one registry instead, with {@link #setUserRegistry} before they start.
-	 * @since 2.0.0
-	 */
-	public FileSource getUsersFile() {
-		return usersFile;
 	}
 
 	/**
@@ -280,7 +210,7 @@ public abstract class AbstractMailServer extends BlockingServer {
 
 	/**
 	 * Say so when no one can log in: the server has no user registry (neither
-	 * {@code <prefix>.authenticationProvider}, {@link #MAIL_USERS_PROP} nor {@link #setUserRegistry}).
+	 * {@code <prefix>.authenticationProvider}, {@value UserRegistry#PROPERTY_REGISTRY} nor {@link #setUserRegistry}).
 	 * A login then fails with an error naming the setting (parley-net: no registry is a mistake in
 	 * the configuration, not a refused login).
 	 */
@@ -288,7 +218,7 @@ public abstract class AbstractMailServer extends BlockingServer {
 		UserRegistry registry = getUserRegistry();
 		if (registry == null) {
 			String setting = getPropertyPrefix() == null ? AUTHENTICATION_PROVIDER_PROPERTY : propertyName(AUTHENTICATION_PROVIDER_PROPERTY);
-			logInfo("No user registry is configured for " + getName() + " (" + setting + " or " + MAIL_USERS_PROP + "); no one can log in");
+			logInfo("No user registry is configured for " + getName() + " (" + setting + " or " + UserRegistry.PROPERTY_REGISTRY + "); no one can log in");
 		}
 	}
 

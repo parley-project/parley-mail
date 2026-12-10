@@ -71,7 +71,7 @@ prefix of its own):
 | Setting | Meaning |
 |---|---|
 | `parley.mail.root` | The maildrop root (required: a server without one doesn't start) |
-| `parley.mail.users` | The user file (parley-net's `FileUserRegistry` format) of every server that has no `<prefix>.authenticationProvider` of its own; read again when the file changes; each server reads it into a user registry of its own, unless the application running it gives it one (`getUsersFile()`, `setUserRegistry`). See [Users and logins](#users-and-logins) |
+| `parley.iam.registry` | The class of the user registry every server makes when it has no `<prefix>.authenticationProvider` of its own and the application gave none (parley-net: its no-argument constructor, then `initialize(<prefix>)`). A file registry, `us.bringardner.parley.net.server.FileUserRegistry`, reads its users from `<prefix>.file`, else `parley.iam.registry.file`, and again when the file changes. See [Users and logins](#users-and-logins) |
 | `parley.mail.tls.keyStore`, `.keyStorePassword`, `.keyStoreType` (PKCS12) | The TLS key store of every server that has no `<prefix>.keyStoreName` of its own |
 A server's own settings use its prefix (`parley.mail.pop3`, `parley.mail.pop3s`, ...), with no
 fallback from one prefix to another; its id among the servers sharing a store is
@@ -94,7 +94,7 @@ While a server runs, its store is the JMX bean `us.bringardner.parley:type=MailS
 ## Users and logins
 
 Who may log in, and what they may do, comes from each server's parley-iam `UserRegistry`: the one named with
-`<prefix>.authenticationProvider`, else one read from `parley.mail.users`, else one given with `setUserRegistry()`.
+`<prefix>.authenticationProvider`, else the one `parley.iam.registry` names, else one given with `setUserRegistry()` (which wins over both).
 A server with none logs a warning at start, and a login then fails with an error naming the setting; there is no
 built-in user. The mail sessions (`AbstractMailProcessor`) log in through parley-net's session `authenticate`:
 
