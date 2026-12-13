@@ -14,3 +14,7 @@ parley.mail.tls.keyStoreType
 parley.mail.*.root
 parley.mail.*.serverId
 
+# the FTP area of the store (FtpArea, shared by the web mail and fsh-web)
+parley.mail.ftp.primaryRoot
+parley.mail.ftp.domainRoot
+parley.mail.ftp.loginPermission

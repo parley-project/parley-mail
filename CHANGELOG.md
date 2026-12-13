@@ -2,6 +2,10 @@
 
 ## parley-mail 2.0.0 (unreleased)
 
+### Fixed (2026-12-12: the settings list names the FTP area's settings)
+
+- `META-INF/parley/settings.list` now lists `parley.mail.ftp.primaryRoot`, `parley.mail.ftp.domainRoot` and `parley.mail.ftp.loginPermission`, the names `FtpArea` reads. `TestKnownSettings.everyConstantIsListed` failed without them.
+
 ### Changed (2026-12-10: the users come from parley.iam.registry)
 
 - **`parley.mail.users` is removed**, with `AbstractMailServer.MAIL_USERS_PROP` and `getUsersFile()`: a mail server makes its user registry the way every parley-net server does, from `<prefix>.authenticationProvider`, else `parley.iam.registry` (a class with a no-argument constructor, initialized with the server's prefix). For a user file set `parley.iam.registry=us.bringardner.parley.net.server.FileUserRegistry` and `parley.iam.registry.file=<the file that was parley.mail.users>` (or `<prefix>.file` for one server). The TLS key store is still shared.
