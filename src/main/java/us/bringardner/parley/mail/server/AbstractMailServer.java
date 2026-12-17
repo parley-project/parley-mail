@@ -244,14 +244,6 @@ public abstract class AbstractMailServer extends BlockingServer {
 		return ret;
 	}
 
-	/** The suite's data store setting ({@code dataStore} under the server's own prefix, or under {@value #MAIL_PREFIX}) */
-	@Override
-	public java.util.List<us.bringardner.parley.core.setting.SettingDescriptor> getSettingDescriptors() {
-		java.util.List<us.bringardner.parley.core.setting.SettingDescriptor> ret = super.getSettingDescriptors();
-		ret.add(dataStoreDescriptor());
-		return ret;
-	}
-
 	/**
 	 * The application tells a mail server how its store is shared (setStoreSharing, or the sharedStore setting); not told,
 	 * the suite's servers on one machine share it: {@code host}.
