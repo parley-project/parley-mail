@@ -12,7 +12,6 @@ import us.bringardner.parley.net.Connection;
 import us.bringardner.parley.net.IConnection;
 import us.bringardner.parley.net.IConnectionFactory;
 import us.bringardner.parley.net.nio.NioServer;
-import us.bringardner.parley.net.server.BlockingServer;
 
 /**
  * Base for the mail servers (POP3, SMTP, IMAP): the maildrop root directory and the common start-up.
