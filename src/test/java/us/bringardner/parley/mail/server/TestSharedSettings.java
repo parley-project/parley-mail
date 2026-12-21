@@ -35,8 +35,8 @@ public class TestSharedSettings {
 	static class Plain extends AbstractMailServer {
 		Plain(String prefix) {
 			super(0, "Plain", prefix, false);
-			// nobody connects: the factory is only there so the server can run (Server.run needs one)
-			setProcessorFactory(() -> {
+			// nobody connects: the factory is only there so the server can run (NioServer.run needs one)
+			setHandlerFactory(() -> {
 				throw new UnsupportedOperationException("no sessions in this test");
 			});
 		}

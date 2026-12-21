@@ -32,7 +32,7 @@ public class TestMailServerMain {
 		MailLocks.writeStoreSettings(root, Sharing.OFF);
 		TestSharedSettings.Plain server = new TestSharedSettings.Plain("parley.mail.a");
 		server.setMaildropRoot(root);
-		server.setProcessorFactory(() -> null); // never connected to
+		server.setHandlerFactory(() -> null); // never connected to
 		MBeanServer mbeans = MBeanServerFactory.newMBeanServer();
 		ObjectName n = new ObjectName("us.bringardner.parley:type=MailStore,name=plain");
 
