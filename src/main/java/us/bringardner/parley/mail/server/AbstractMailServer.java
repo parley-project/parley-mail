@@ -1,19 +1,23 @@
 package us.bringardner.parley.mail.server;
 
 import java.io.IOException;
+import java.net.Socket;
 
 import us.bringardner.parley.files.FileSource;
-import us.bringardner.parley.mail.store.MaildropRoot;
 import us.bringardner.parley.files.FileSourceFactory;
 import us.bringardner.parley.iam.ParleyPrincipal;
 import us.bringardner.parley.iam.UserRegistry;
 import us.bringardner.parley.iam.UserRegistryUnavailableException;
+import us.bringardner.parley.net.Connection;
+import us.bringardner.parley.net.IConnection;
+import us.bringardner.parley.net.IConnectionFactory;
+import us.bringardner.parley.net.nio.NioServer;
 import us.bringardner.parley.net.server.BlockingServer;
 
 /**
  * Base for the mail servers (POP3, SMTP, IMAP): the maildrop root directory and the common start-up.
  */
-public abstract class AbstractMailServer extends BlockingServer {
+public abstract class AbstractMailServer extends NioServer {
 
 	/** The prefix of the settings every mail server shares (a server's own prefix, {@code parley.mail.pop3}, is tried first) */
 	public static final String MAIL_PREFIX = "parley.mail";
@@ -56,10 +60,26 @@ public abstract class AbstractMailServer extends BlockingServer {
 		setPropertyPrefix(propertyPrefix);
 		setSecure(secure);
 		setDaemon(false);
-		setConnectionFactory(newConnectionFactory());
+		//setConnectionFactory(newConnectionFactory());
 		useSharedSettings();
 	}
 
+	/**
+	 * A connection factory for line protocols: CRLF lines, this server's log level, and TLS upgrades
+	 * (STARTTLS and the like) that use this server's TLS context.
+	 */
+	protected IConnectionFactory newConnectionFactory() {
+		return new IConnectionFactory() {
+			@Override
+			public IConnection getConnection(Socket socket) throws IOException {
+				Connection ret = new Connection(socket, true);
+				// the server has one TLS context; the name a client asks for (TLS, SSL, ...) does not change it
+				ret.setContext(AbstractMailServer.this);
+				return ret;
+			}
+		};
+	}
+	
 	/**
 	 * The suite's shared settings, for what this server doesn't set itself: the TLS key store
 	 * ({@link #MAIL_TLS_KEY_STORE_PROP}). (The users are not here: a server makes its user registry from
