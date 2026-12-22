@@ -82,7 +82,7 @@ public abstract class AbstractMailProcessor extends AbstractCommandProcessor {
 
 	/** True if logins must wait for TLS on this connection. */
 	public boolean isLoginBlockedUntilTls() {
-		return getServer().isRequireTls() && !isTls();
+		return isRequireTls() && !isTls();
 	}
 
 	/**

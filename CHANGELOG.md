@@ -2,6 +2,10 @@
 
 ## parley-mail 2.0.0 (unreleased)
 
+### Added (2026-12-22: Require TLS per port)
+
+- **A login needs TLS when the port the client came in on requires it** (`isLoginBlockedUntilTls` asks the session, not the server). Needs the parley-net that has `IProcessor.isRequireTls()`.
+
 ### Changed (2026-12-22: the mail servers run on ParleyServer)
 
 - **`AbstractMailServer` extends `ParleyServer`** (parley-net, one hub) instead of `BlockingServer`, and now holds what every mail server shares: the shared settings, the setting descriptors for store sharing, the store claim and the start and stop. `start()` no longer throws: use `startAndWait()` or `getStartupError()`.
