@@ -13,8 +13,8 @@ import us.bringardner.parley.files.FileSourceFactory;
 
 /**
  * The FTP area of the mail suite's store, as a mail suite application sees it (the shell, the web mail): the
- * application finds it the way the suite's servers and its admin do, from the suite's settings files ({@code parley.mail.dataStore}, a path or a {@code filesource:} URL, and
- * {@code parley.mail.root}, a path inside it or a URL of its own), and takes the suite's other settings it
+ * application finds it the way the suite's servers and its admin do, from the suite's settings files ({@code parley.mail.dataStore}, a path or a {@code filesource:} URL: the
+ * mail store itself), and takes the suite's other settings it
  * follows from the same files: the user registry ({@code parley.iam.registry}), the FTP server's folder in the
  * store ({@code parley.mail.ftp.root}, default {@value #DEFAULT_FTP_FOLDER}) and the permission a user needs to
  * log in ({@code parley.mail.ftp.loginPermission}).
@@ -26,7 +26,6 @@ import us.bringardner.parley.files.FileSourceFactory;
 public class FtpArea {
 
 	public static final String DATA_STORE = "parley.mail.dataStore";
-	public static final String ROOT = "parley.mail.root";
 	public static final String REGISTRY = "parley.iam.registry";
 	public static final String REGISTRY_FILE = "parley.iam.registry.file";
 	public static final String FTP_ROOT = "parley.mail.ftp.root";
@@ -47,8 +46,8 @@ public class FtpArea {
 	/** the area of settings an application already has read; the same rules as {@link #read(List)} */
 	public static FtpArea of(Properties settings) throws IOException {
 		FtpArea ret = new FtpArea(settings);
-		if( ret.get(DATA_STORE) == null && ret.get(ROOT) == null ) {
-			throw new IOException("The mail settings name no store (set " + ROOT + " or " + DATA_STORE + ")");
+		if( ret.get(DATA_STORE) == null ) {
+			throw new IOException("The mail settings name no store (set " + DATA_STORE + ")");
 		}
 		return ret;
 	}
@@ -73,8 +72,8 @@ public class FtpArea {
 			}
 		}
 		FtpArea ret = new FtpArea(p);
-		if( ret.get(DATA_STORE) == null && ret.get(ROOT) == null ) {
-			throw new IOException("The mail settings name no store (set " + ROOT + " or " + DATA_STORE + ")");
+		if( ret.get(DATA_STORE) == null ) {
+			throw new IOException("The mail settings name no store (set " + DATA_STORE + ")");
 		}
 		return ret;
 	}
@@ -128,21 +127,12 @@ public class FtpArea {
 		}
 	}
 
-	/** the mail root, opened as the suite's servers open it (and made if it isn't there) */
+	/** the mail store, opened as the suite's servers open it (and made if it isn't there) */
 	public synchronized FileSource root() throws IOException {
 		if( root != null ) {
 			return root;
 		}
-		String store = get(DATA_STORE);
-		String path = get(ROOT);
-		FileSource ret;
-		if( path != null && (isUrl(path) || store == null) ) {
-			ret = fileOf(path);
-		} else {
-			FileSource top = fileOf(store);
-			String rel = path == null ? "" : path.startsWith("/") ? path.substring(1) : path;
-			ret = rel.isEmpty() ? top : top.getChild(rel);
-		}
+		FileSource ret = fileOf(get(DATA_STORE));
 		if( !ret.exists() && !ret.mkdirs() ) {
 			throw new IOException("Can't make the mail root");
 		}

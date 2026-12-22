@@ -3,18 +3,22 @@
 
 prefix parley.mail
 
-# the suite's shared settings (AbstractMailServer)
-parley.mail.root
+# the shared settings (AbstractMailServer.SHARED_SETTINGS): a server's own wins
 parley.mail.dataStore
-parley.mail.tls.keyStore
-parley.mail.tls.keyStorePassword
-parley.mail.tls.keyStoreType
+parley.mail.sharedStore
+parley.mail.hostname
+parley.mail.keyStoreName
+parley.mail.keyStorePassword
+parley.mail.keyStoreType
 
 # every mail server's, under its prefix (parley.mail.pop3, parley.mail.smtp, ...)
-parley.mail.*.root
 parley.mail.*.serverId
 
 # the FTP area of the store (FtpArea, shared by the web mail and fsh-web)
+parley.mail.ftp.root
 parley.mail.ftp.primaryRoot
 parley.mail.ftp.domainRoot
 parley.mail.ftp.loginPermission
+
+# 2.0.0: the mail store is the data store
+renamed parley.mail.root parley.mail.dataStore

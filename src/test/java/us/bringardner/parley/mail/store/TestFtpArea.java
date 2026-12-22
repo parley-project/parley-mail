@@ -36,7 +36,7 @@ public class TestFtpArea {
 
 	@Test
 	public void aUsersHomeIsTheirDomainAndNameInTheFtpArea() throws Exception {
-		FtpArea s = store("parley.mail.root=" + new File(temp, "mail") + "\nparley.mail.ftp.primaryRoot=/ftp\nparley.mail.ftp.domainRoot=/ftp/{domain}\n", null);
+		FtpArea s = store("parley.mail.dataStore=" + new File(temp, "mail") + "\nparley.mail.ftp.primaryRoot=/ftp\nparley.mail.ftp.domainRoot=/ftp/{domain}\n", null);
 		assertEquals(new File(temp, "mail/.ftp").getCanonicalPath(), s.ftpFolder().getCanonicalPath(), "the FTP server's default folder");
 		assertEquals("/bringardner.us/tony", s.homePath("tony@Bringardner.us"));
 		FileSource home = s.homeOf("tony@bringardner.us");
@@ -52,7 +52,7 @@ public class TestFtpArea {
 
 	@Test
 	public void aLaterFileWinsAndTheFtpFolderComesFromTheSettings() throws Exception {
-		FtpArea s = store("parley.mail.root=" + new File(temp, "mail") + "\nparley.mail.ftp.root=one\nparley.iam.registry.file=/u1\n",
+		FtpArea s = store("parley.mail.dataStore=" + new File(temp, "mail") + "\nparley.mail.ftp.root=one\nparley.iam.registry.file=/u1\n",
 				"parley.mail.ftp.root=two\nparley.mail.ftp.loginPermission=admin\n");
 		assertEquals(new File(temp, "mail/two").getCanonicalPath(), s.ftpFolder().getCanonicalPath());
 		assertEquals("admin", s.loginPermission());
@@ -61,7 +61,7 @@ public class TestFtpArea {
 
 	@Test
 	public void aSystemPropertyWinsOverTheFiles() throws Exception {
-		FtpArea s = store("parley.mail.root=" + new File(temp, "mail") + "\n", null);
+		FtpArea s = store("parley.mail.dataStore=" + new File(temp, "mail") + "\n", null);
 		System.setProperty(FtpArea.FTP_ROOT, "from-property");
 		try {
 			assertEquals(new File(temp, "mail/from-property").getCanonicalPath(), s.ftpFolder().getCanonicalPath());
@@ -72,7 +72,7 @@ public class TestFtpArea {
 
 	@Test
 	public void aUsersFolderIsAlwaysInsideTheFtpArea() throws Exception {
-		FtpArea s = store("parley.mail.root=" + new File(temp, "mail") + "\n", null);
+		FtpArea s = store("parley.mail.dataStore=" + new File(temp, "mail") + "\n", null);
 		FileSource ftp = s.ftpFolder();
 		assertEquals(ftp.getCanonicalPath(), s.filesOf("/").getCanonicalPath());
 		assertEquals(new File(ftp.getCanonicalPath(), "b.test").getPath(), s.filesOf("/b.test/").getCanonicalPath());

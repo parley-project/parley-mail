@@ -26,7 +26,7 @@ import us.bringardner.parley.logging.testing.ErrorsExpected;
 /**
  * The settings the mail servers share: each server reads the users file into a registry of its own (an
  * application may give servers one registry instead), a server with its own registry (for its prefix, also
- * after the prefix changes), and the hints a refused store claim gets.
+ * after the prefix changes), and the settings that fall back to parley.mail, and what a refused store claim says.
  */
 @ErrorsExpected
 public class TestSharedSettings {
@@ -50,11 +50,6 @@ public class TestSharedSettings {
 			org.junit.jupiter.api.Assertions.assertTrue(isRunning(), "the server did not start");
 		}
 
-		@Override
-		protected String getRootProperty() {
-			return MAIL_ROOT_PROP;
-		}
-
 		void prefix(String prefix) {
 			setPropertyPrefix(prefix);
 		}
@@ -66,7 +61,9 @@ public class TestSharedSettings {
 	@AfterEach
 	public void clear() {
 		for (String p : new String[] { UserRegistry.PROPERTY_REGISTRY, FileUserRegistry.PROPERTY_REGISTRY_FILE,
-				"parley.mail.own.authenticationProvider", "parley.mail.own.file", "parley.mail.sharedStore" }) {
+				"parley.mail.own.authenticationProvider", "parley.mail.own.file", "parley.mail.sharedStore",
+				"parley.mail.hostname", "parley.mail.a.hostname", "parley.mail.maxIdleTime", "parley.mail.keyStoreName",
+				"parley.mail.keyStoreType", "parley.mail.keyStorePassword" }) {
 			System.clearProperty(p);
 		}
 	}
@@ -130,23 +127,27 @@ public class TestSharedSettings {
 	}
 
 	@Test
-	public void aRefusedStoreSaysWhatToShare() {
-		IOException plain = new IOException("disk");
-		assertSame(plain, AbstractMailServer.withSharingHint(plain, Sharing.OFF));
-
-		IOException off = AbstractMailServer.withSharingHint(new StoreClaimException("The store /mail is in use by another server"), Sharing.OFF);
-		assertTrue(off.getMessage().startsWith("The store /mail is in use by another server"), off.getMessage());
-		assertTrue(off.getMessage().contains("sharedStore") && off.getMessage().contains("host"), off.getMessage());
-
-		IOException on = AbstractMailServer.withSharingHint(new StoreClaimException("The store /mail is claimed by a server that doesn't share it"), Sharing.HOST);
-		assertTrue(on.getMessage().contains("doesn't share it"), on.getMessage());
+	public void theSharedNamesFallBackToTheMailServers() {
+		System.setProperty("parley.mail.hostname", "mx.example.test");
+		System.setProperty("parley.mail.maxIdleTime", "1s");
+		System.setProperty("parley.mail.keyStoreName", "/keys/mail.p12");
+		System.setProperty("parley.mail.keyStorePassword", "secret");
+		System.setProperty("parley.mail.keyStoreType", "JKS");
+		Plain a = new Plain("parley.mail.a");
+		assertEquals("mx.example.test", a.setting("hostname"));
+		assertNull(a.setting("maxIdleTime"), "not a shared name");
+		assertEquals("/keys/mail.p12", a.getKeyStoreFileName());
+		assertEquals("secret", a.getKeyStorePassword());
+		assertEquals("JKS", a.getKeyStoreType());
+		System.setProperty("parley.mail.a.hostname", "own.example.test");
+		assertEquals("own.example.test", a.setting("hostname"), "its own wins");
 	}
 
 	@Test
-	public void aServerWithoutAMaildropRootDoesntStart() {
+	public void aServerWithoutAMailStoreDoesntStart() {
 		Plain p = new Plain("parley.mail.a");
-		java.io.UncheckedIOException e = org.junit.jupiter.api.Assertions.assertThrows(java.io.UncheckedIOException.class, p::start);
-		assertTrue(e.getMessage().contains(AbstractMailServer.MAIL_ROOT_PROP), e.getMessage());
+		IOException e = org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> p.startAndWait(10000));
+		assertTrue(e.getMessage().contains("parley.mail.a.dataStore"), e.getMessage());
 	}
 
 	/** A refused start gives back what it took: the store's lock domain and claim. */
@@ -160,20 +161,40 @@ public class TestSharedSettings {
 		Plain second = new Plain("parley.mail.b");
 		second.setMaildropRoot(root);
 		second.setStoreSharing(Sharing.OFF);
-		first.start();
-		first.awaitRunning();
+		first.startAndWait(10000);
 		try {
-			java.io.UncheckedIOException e = org.junit.jupiter.api.Assertions.assertThrows(java.io.UncheckedIOException.class, second::start,
+			IOException e = org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> second.startAndWait(10000),
 					"sharing off: one server at a time, in this JVM too");
 			assertTrue(e.getMessage().contains("in use by another server"), e.getMessage());
+			assertTrue(e.getMessage().contains("sharedStore"), e.getMessage());
 		} finally {
 			first.stop();
 		}
 		root.getChild("tony").mkdirs();
 		assertNull(us.bringardner.parley.mail.store.MailboxRegistry.get().domainOf(root.getChild("tony")),
 				"the refused server let go of the store's lock domain too");
-		second.start(); // and the store is free
-		second.awaitRunning();
+		second.startAndWait(10000); // and the store is free
 		second.stop();
+	}
+
+	/** A port that can't be opened is found after start() returns: the store is given up then too */
+	@Test
+	public void aBusyPortGivesTheStoreBack() throws Exception {
+		us.bringardner.parley.files.FileSource root = us.bringardner.parley.files.FileSourceFactory.getDefaultFactory()
+				.createFileSource(new File(dir, "store").getPath());
+		try (java.net.ServerSocket busy = new java.net.ServerSocket(0)) {
+			Plain a = new Plain("parley.mail.a");
+			a.setPort(busy.getLocalPort());
+			a.setMaildropRoot(root);
+			a.setStoreSharing(Sharing.OFF);
+			org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> a.startAndWait(10000));
+			a.join(10000);
+			assertNull(a.getStoreAdmin());
+			Plain b = new Plain("parley.mail.b");
+			b.setMaildropRoot(root);
+			b.setStoreSharing(Sharing.OFF);
+			b.startAndWait(10000); // the store is free
+			b.stop();
+		}
 	}
 }

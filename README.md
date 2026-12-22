@@ -47,7 +47,7 @@ is the JMX bean `us.bringardner.parley:type=MailStore,name=<id>` (`MailServerMai
 | `pop3` / `pop3s` | POP3 / with implicit TLS | `parley.mail.pop3.port` (110) / `parley.mail.pop3s.port` (995) |
 
 A server with implicit TLS (`submissions`, `imaps`, `pop3s`) needs a TLS key store
-(`parley.mail.tls.keyStore`, or `<prefix>.keyStoreName` for that server alone). 1.x's
+(`parley.mail.keyStoreName`, or `<prefix>.keyStoreName` for that server alone). 1.x's
 `parley.mail.pop3.secure`, `parley.mail.imap.secure` and `parley.mail.smtp.secure` are no longer read
 (a warning says so), and there is no relay with implicit TLS (`parley.mail.smtps`): RFC 8314's
 implicit TLS is submission's.
@@ -65,15 +65,19 @@ changes when it shares a process with other servers. A server's own `main` reads
 (`parley-smtp.properties`, `parley-imap.properties`, `parley-pop3.properties` in the settings folder,
 `/etc/parley` or the folder of the file `PARLEY_CONF` names), the JVM's `-D` options and the command
 line; an application running it builds its configuration as it chooses. A setting's name means
-the same to every server; its value is each server's own. Settings every mail server reads (with no
-prefix of its own):
+the same to every server; its value is each server's own, except these, which fall back to
+`parley.mail.<name>` when a server's prefix has none (`AbstractMailServer.SHARED_SETTINGS`):
 
 | Setting | Meaning |
 |---|---|
-| `parley.mail.root` | The maildrop root (required: a server without one doesn't start) |
+| `parley.mail.dataStore` | The mail store, a path or a `filesource:` URL (required: a server without one doesn't start) |
+| `parley.mail.sharedStore` | How the store is shared: `off`, `host` (the default) or `cluster` |
+| `parley.mail.hostname` | The name a server calls itself |
 | `parley.iam.registry` | The class of the user registry every server makes when it has no `<prefix>.authenticationProvider` of its own and the application gave none (parley-net: its no-argument constructor, then `initialize(<prefix>)`). A file registry, `us.bringardner.parley.net.server.FileUserRegistry`, reads its users from `<prefix>.file`, else `parley.iam.registry.file`, and again when the file changes. See [Users and logins](#users-and-logins) |
-| `parley.mail.tls.keyStore`, `.keyStorePassword`, `.keyStoreType` (PKCS12) | The TLS key store of every server that has no `<prefix>.keyStoreName` of its own |
-A server's own settings use its prefix (`parley.mail.pop3`, `parley.mail.pop3s`, ...), with no
+| `parley.mail.keyStoreName`, `.keyStorePassword`, `.keyStoreType` (PKCS12) | The TLS key store |
+
+The shared settings can be kept in `parley-mail.properties`, which every mail server reads before its own file.
+All other settings use the server's prefix (`parley.mail.pop3`, `parley.mail.pop3s`, ...), with no
 fallback from one prefix to another; its id among the servers sharing a store is
 `<prefix>.serverId` (default: host, name and port).
 

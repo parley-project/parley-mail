@@ -2,6 +2,14 @@
 
 ## parley-mail 2.0.0 (unreleased)
 
+### Changed (2026-12-22: the mail servers run on ParleyServer)
+
+- **`AbstractMailServer` extends `ParleyServer`** (parley-net, one hub) instead of `BlockingServer`, and now holds what every mail server shares: the shared settings, the setting descriptors for store sharing, the store claim and the start and stop. `start()` no longer throws: use `startAndWait()` or `getStartupError()`.
+- **The mail store is the data store.** `root`, `parley.mail.root`, `PROPERTY_ROOT`, `MAIL_ROOT_PROP` and `getRootProperty()` are removed: set `parley.mail.dataStore` (or `<prefix>.dataStore`) to the folder that holds the mailboxes. A configuration that had both joins them into the data store.
+- **The shared settings** are `dataStore`, `sharedStore`, `hostname`, `keyStoreName`, `keyStorePassword` and `keyStoreType`, each `<prefix>.<name>`, else `parley.mail.<name>`. No other setting falls back. `parley.mail.tls.*` is no longer read, with `MAIL_TLS_KEY_STORE*_PROP`.
+- `FtpArea` reads the store from `parley.mail.dataStore` only; `FtpArea.ROOT` is removed.
+- New `MailStoreLocks`: the lock domains of the stores the servers use.
+
 ### Fixed (2026-12-12: the settings list names the FTP area's settings)
 
 - `META-INF/parley/settings.list` now lists `parley.mail.ftp.primaryRoot`, `parley.mail.ftp.domainRoot` and `parley.mail.ftp.loginPermission`, the names `FtpArea` reads. `TestKnownSettings.everyConstantIsListed` failed without them.

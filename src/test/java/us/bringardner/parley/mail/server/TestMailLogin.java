@@ -38,11 +38,6 @@ public class TestMailLogin {
 		Plain() {
 			super(0, "Plain", "parley.mail.logintest", false);
 		}
-
-		@Override
-		protected String getRootProperty() {
-			return MAIL_ROOT_PROP;
-		}
 	}
 
 	/** A session with no connection, for its login methods */
