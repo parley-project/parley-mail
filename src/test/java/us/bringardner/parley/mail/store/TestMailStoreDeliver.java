@@ -11,12 +11,14 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 
 import us.bringardner.parley.files.FileSource;
 import us.bringardner.parley.files.FileSourceFactory;
 import us.bringardner.parley.mail.test.MailTestSupport;
 
 /** MailStore.deliver: the one way new mail gets into a store. */
+@Tag("smoke")
 public class TestMailStoreDeliver {
 
 	private FileSource root;
