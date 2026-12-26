@@ -360,6 +360,7 @@ public abstract class AbstractMailServer extends ParleyServer {
 		if (ret != null) {
 			return ret;
 		}
+		warnIfNoAccessControl(); // the registry is made at the start, not when the server is
 		try {
 			if (!rootGiven) {
 				maildropRoot = null; // the data store setting may have changed since the last start

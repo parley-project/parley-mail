@@ -2,6 +2,11 @@
 
 ## parley-mail 2.0.0 (unreleased)
 
+### Changed (2026-12-26: the user registry is made when the server starts)
+
+- Making a mail server no longer makes its user registry, so a program that only asks a server for its settings
+  doesn't open the registry. A registry that can't be made is now the server's startup error.
+
 ### Added (2026-12-22: Require TLS per port)
 
 - **A login needs TLS when the port the client came in on requires it** (`isLoginBlockedUntilTls` asks the session, not the server). Needs the parley-net that has `IProcessor.isRequireTls()`.
